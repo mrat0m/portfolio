@@ -1,26 +1,22 @@
 // Local runtime harness only. No route, secret or binding in this file belongs in production.
-import {portfolioPasskey} from '../portfolio-passkey.mjs';
-import {portfolioPasskeyStore} from '../portfolio-passkey-store.mjs';
-import {privatePortfolioRoutes} from '../private-routes.mjs';
-import {portfolioRateLimiter} from './rate-limit.mjs';
+import {composePortfolioWorker} from './compose-portfolio-worker.mjs';
+import publicWorker from 'fixture-public-artifact';
 import signInHTML from '../sign-in.html';
 import signInScript from 'fixture-text:../sign-in.mjs';
 import passkeyBrowser from 'fixture-text:../portfolio-passkey-browser.mjs';
 
+const composed=composePortfolioWorker({publicWorker,
+ assets:{signInHTML,signInScript,passkeyBrowser,trackerHTML:'Fixture tracker'},
+});
+
 export default {
- async fetch(req, env) {
-  const store=portfolioPasskeyStore(env.FIXTURE_DB);
-  const ownerHandle='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-  const passkey=portfolioPasskey({
-   store, ownerHandle, ownerIsActive: async()=>true,
-   // The test seeds only a known fixture hash directly into a local D1 database.
-   authoriseSetup: async()=>false,
-   allowRequest: portfolioRateLimiter({db:env.FIXTURE_DB,edge:env.FIXTURE_RATE,ownerHandle}),
-  });
-  const handle=privatePortfolioRoutes({
-   passkey, privateAssets:{signInHTML, signInScript, passkeyBrowser, trackerHTML:'Fixture tracker'},
-   trackerRecords:async()=>({status:200,data:{fixture:true}}),
-  });
-  return (await handle(req))??new Response('Public fixture');
+ async fetch(req, env, ctx) {
+  // The test seeds only a known fixture hash directly into a local D1 database.
+  return composed.fetch(req,{
+   PORTFOLIO_AUTH_DB:env.FIXTURE_DB,PORTFOLIO_EDGE_RATE:env.FIXTURE_RATE,
+   PORTFOLIO_PRIVATE_ENABLED:'true',PORTFOLIO_OWNER_ENABLED:'true',
+   PORTFOLIO_OWNER_HANDLE:'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+   PORTFOLIO_TRACKER:{async listTrackerRows(){return {status:200,data:{fixture:true}};}},
+  },ctx);
  },
 };

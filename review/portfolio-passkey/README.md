@@ -28,3 +28,14 @@ owner quota across clients. Production wiring must verify the client address is
 supplied by the Cloudflare edge for the direct custom domain and not a header
 from another Worker or a proxy. Nothing in the fixture verifies an enrolled
 device, the real owner bootstrap, or the connection to production tracker data.
+
+The review composition consumes the exact deployed public Worker module
+(downloaded separately, not committed). Verify it with
+`PORTFOLIO_PUBLIC_ARTIFACT=/absolute/path/public-worker.mjs node staging/compose-portfolio-worker.test.mjs`,
+and set the same variable for the workerd fixture to compare against that
+artifact rather than a stub. The composition requires a dedicated auth database,
+an edge rate-limit binding, and a named tracker service. It never forwards
+browser credentials or attaches a general AstroPoint database. The off toggle
+stops the private Worker path; it does not change the existing edge bookmark.
+A real browser still needs to confirm that the proposed CSP does not affect the
+public layout. No deployment or bind should be inferred from the test.

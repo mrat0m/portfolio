@@ -8,6 +8,7 @@ const {build}=await import(process.env.PORTFOLIO_ESBUILD || 'esbuild');
 const dir=await mkdtemp(join(process.cwd(),'.portfolio-worker-'));
 const scriptPath=join(dir,'worker.mjs');
 const origin='https://clinston-portfolio.astropoint.co.uk';
+const publicArtifact=process.env.PORTFOLIO_PUBLIC_ARTIFACT;
 const code='BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const digest=createHash('sha256').update(code).digest('base64url');
 let mf;
@@ -15,6 +16,9 @@ try {
  await build({entryPoints:[new URL('./runtime-fixture.mjs',import.meta.url).pathname],
   bundle:true,format:'esm',outfile:scriptPath,loader:{'.html':'text'},plugins:[{
    name:'fixture-browser-sources',setup(b){
+    // Exact public artifact is optional for the portable fixture; staging verification supplies it.
+    b.onResolve({filter:/^fixture-public-artifact$/},()=>publicArtifact ? {path:resolve(publicArtifact)} : {path:'fixture',namespace:'fixture-public'});
+    b.onLoad({filter:/.*/,namespace:'fixture-public'},()=>({contents:`export default {fetch(){return new Response('Public fixture');}}`}));
     b.onResolve({filter:/^fixture-text:/},args=>({path:resolve(args.resolveDir,args.path.slice(13)),namespace:'fixture-text'}));
     b.onLoad({filter:/.*/,namespace:'fixture-text'},async args=>({contents:await readFile(args.path,'utf8'),loader:'text'}));
    },
@@ -31,7 +35,13 @@ try {
   method:'POST',headers:{Origin:origin,'CF-Connecting-IP':client,'Content-Type':'application/json'},body:JSON.stringify(data),
  });
  // Public content remains public, and signed-out sessions see no private records.
- assert.equal(await (await mf.dispatchFetch(origin+'/')).text(),'Public fixture');
+ const publicResponse=await mf.dispatchFetch(origin+'/');
+ assert.equal(publicResponse.status,200);
+ if(publicArtifact){
+  assert.match(publicResponse.headers.get('Content-Security-Policy'),/script-src 'self'/);
+  assert.match(await publicResponse.text(),/<title>Portfolio/);
+  assert.equal((await mf.dispatchFetch(origin+'/resume.pdf')).status,410);
+ }else assert.equal(await publicResponse.text(),'Public fixture');
  assert.equal((await mf.dispatchFetch(origin+'/private/records')).status,401);
  assert.match(await (await mf.dispatchFetch(origin+'/private/')).text(),/Sign in with passkey/);
  const attempts=await Promise.all([post('enroll/start',{setupCode:code}),post('enroll/start',{setupCode:code})]);

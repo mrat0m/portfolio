@@ -1,0 +1,55 @@
+// Review composition: wrap the existing canonical artifact, not a reconstructed copy of the public site.
+import {portfolioPasskey} from '../portfolio-passkey.mjs';
+import {portfolioPasskeyStore} from '../portfolio-passkey-store.mjs';
+import {privatePortfolioRoutes} from '../private-routes.mjs';
+import {portfolioRateLimiter} from './rate-limit.mjs';
+
+const canonical='https://clinston-portfolio.astropoint.co.uk';
+const privatePath=(path)=>path==='/private'||path.startsWith('/private/');
+const csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
+const noStore={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
+const verbs=Object.freeze({GET:'listTrackerRows',POST:'createTrackerRow',PUT:'updateTrackerRow',DELETE:'deleteTrackerRow'});
+
+export function composePortfolioWorker({publicWorker,assets}) {
+ if (typeof publicWorker?.fetch!=='function') throw new Error('Public artifact is required');
+ return {
+  async fetch(req,env,ctx) {
+   const url=new URL(req.url);
+   if (!privatePath(url.pathname)) {
+    // Add same-origin protection without rewriting any HTML, route, asset filename or file content.
+    const original=await publicWorker.fetch(req,env,ctx);
+    if (url.origin!==canonical || !original.headers.get('Content-Type')?.startsWith('text/html')) return original;
+    const headers=new Headers(original.headers);
+    headers.set('Content-Security-Policy',csp);
+    headers.set('Referrer-Policy','strict-origin-when-cross-origin');
+    return new Response(original.body,{status:original.status,statusText:original.statusText,headers});
+   }
+   if (url.origin!==canonical) return new Response(null,{status:404,headers:noStore});
+   if (env.PORTFOLIO_PRIVATE_ENABLED!=='true' || !env.PORTFOLIO_AUTH_DB || !env.PORTFOLIO_EDGE_RATE ||
+       !env.PORTFOLIO_TRACKER || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_OWNER_HANDLE??'')) {
+    return new Response(null,{status:503,headers:noStore});
+   }
+   const ownerHandle=env.PORTFOLIO_OWNER_HANDLE;
+   const db=env.PORTFOLIO_AUTH_DB;
+   const passkey=portfolioPasskey({
+    store:portfolioPasskeyStore(db),ownerHandle,
+    // This fixed state is managed outside the web application; no owner can be selected by a request.
+    ownerIsActive:async()=>env.PORTFOLIO_OWNER_ENABLED==='true',
+    allowRequest:portfolioRateLimiter({db,edge:env.PORTFOLIO_EDGE_RATE,ownerHandle}),
+    // This Worker has no public enrollment-code issuer; privileged setup writes only a one-time hash.
+    authoriseSetup:async()=>false,
+   });
+   const route=privatePortfolioRoutes({passkey,privateAssets:assets,
+    async trackerRecords(httpMethod,verifiedOwner,input) {
+     const action=verbs[httpMethod];
+     if (verifiedOwner!==ownerHandle || !action || typeof env.PORTFOLIO_TRACKER[action]!=='function')
+      return {status:503,data:{error:'Tracker unavailable'}};
+     // Named service entrypoint only. No headers, browser cookies, account selector or generic URLs cross the binding.
+     const service=env.PORTFOLIO_TRACKER;
+     return action==='listTrackerRows' ? service.listTrackerRows() : service[action](input);
+    },
+   });
+   return route(req);
+  },
+ };
+}
