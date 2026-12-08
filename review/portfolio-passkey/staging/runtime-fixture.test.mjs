@@ -55,6 +55,14 @@ try {
  await mf.dispose();
  mf=start();
  assert.equal((await post('enroll/start',{setupCode:code})).status,403);
+ if(process.env.PORTFOLIO_CHROMIUM){
+  const database=await mf.getD1Database('FIXTURE_DB');
+  const setupCode='CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+  const hash=createHash('sha256').update(setupCode).digest('base64url');
+  await database.prepare('INSERT INTO portfolio_setup VALUES (?, ?)').bind(hash,Math.floor(Date.now()/1000)+180).run();
+  const {runWebAuthnBrowserFixture}=await import('./webauthn-browser-fixture.mjs');
+  await runWebAuthnBrowserFixture({origin,dispatch:(...args)=>mf.dispatchFetch(...args),setupCode});
+ }
  // Parallel requests from separate fixture clients share the owner quota.
  const capped=await Promise.all(Array.from({length:24},(_,i)=>post('enroll/start',{},'192.0.2.'+(i+40))));
  assert.ok(capped.some(r=>r.status===429));
