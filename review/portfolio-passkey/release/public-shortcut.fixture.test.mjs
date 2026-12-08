@@ -5,9 +5,16 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const {chromium}=await import(process.env.PORTFOLIO_PLAYWRIGHT||'playwright');
 const root=resolve(process.env.PORTFOLIO_PUBLIC_BUILD||'build');
+const received=[];
+let configured=[0,4,9,12];
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/private/shortcut/check'&&req.method==='POST'){
+   let json='';for await(const chunk of req)json+=chunk;
+   const {pattern}=JSON.parse(json);received.push(pattern);
+   res.writeHead(JSON.stringify(pattern)===JSON.stringify(configured)?200:403,{'Content-Type':'application/json'}).end('{}');return;
+  }
   if(url.pathname==='/private/'){
    res.writeHead(401,{'Content-Type':'text/html'}).end('<h1>Sign in required</h1>');return;
   }
@@ -23,18 +30,26 @@ try{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.PORTFOLIO_CHROMIUM||undefined});
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ page.setDefaultTimeout(8000);
  await page.goto(origin+'/');
  const h=page.getByRole('heading',{name:'Clinston Antony'});
  assert.equal(await h.locator('[data-tap-letter]').count(),14);
  const tap=async indices=>{for(const i of indices)await h.locator('[data-tap-letter="'+i+'"]').tap();};
- await tap([0,4,10,12]);assert.equal(page.url(),origin+'/');
- await tap([0,4,9,12]);await page.getByRole('heading',{name:'Sign in required'}).waitFor();
- await page.goto(origin+'/');
- await page.evaluate(()=>localStorage.setItem('portfolio-tap-shortcut-v1','[1,2,3,4]'));
- await page.reload();
- await tap([0,4,9,12]);assert.equal(page.url(),origin+'/');
- await tap([1,2,3,4]);await page.getByRole('heading',{name:'Sign in required'}).waitFor();
- console.log('Mobile taps: wrong sequence stayed public, default and saved sequence opened the gated route.');
+ const attempt=async pattern=>{
+  const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/private/shortcut/check')),tap(pattern)]);
+  return response.status();
+ };
+ assert.equal(await attempt([0,4,10,12]),403);
+ assert.equal(page.url(),origin+'/');
+ assert.equal(await attempt([0,4,9,12]),200);
+ await page.getByRole('heading',{name:'Sign in required'}).waitFor();
+ configured=[1,2,3,4];await page.goto(origin+'/');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-tap-shortcut-v1')),null);
+ assert.equal(await attempt([0,4,9,12]),403);
+ assert.equal(await attempt([1,2,3,4]),200);
+ await page.getByRole('heading',{name:'Sign in required'}).waitFor();
+ assert.deepEqual(received,[[0,4,10,12],[0,4,9,12],[0,4,9,12],[1,2,3,4]]);
+ console.log('Public mobile taps submit to the server with no local saved sequence and open only sign-in on a match.');
 }finally{
  await browser?.close();
  if(server.listening)await new Promise(resolve=>server.close(resolve));

@@ -28,3 +28,8 @@ CREATE TABLE IF NOT EXISTS portfolio_generation (
  singleton INTEGER PRIMARY KEY CHECK (singleton=1), generation INTEGER NOT NULL CHECK (generation >= 0)
 );
 INSERT OR IGNORE INTO portfolio_generation(singleton,generation) VALUES (1,0);
+
+-- No plaintext pattern, default pattern or browser identifier is stored here.
+CREATE TABLE IF NOT EXISTS portfolio_shortcut (
+ singleton INTEGER PRIMARY KEY CHECK (singleton=1), tag TEXT NOT NULL CHECK (length(tag)=43)
+);

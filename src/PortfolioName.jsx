@@ -1,39 +1,37 @@
-import { useEffect, useRef } from 'react';
-import { makeTapMatcher, readTapPattern } from './tapShortcut.mjs';
+import { useRef } from 'react';
 
-// No pattern is a credential. This optional shortcut merely loads the server-gated sign-in route.
+// The public bundle captures only a tap attempt; it contains no expected sequence or digest.
 const enabled = process.env.REACT_APP_PRIVATE_SHORTCUT === 'true';
 export default function PortfolioName() {
-  const matcher = useRef(null);
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const load = () => {
-      let browserStorage;
-      try { browserStorage = window.localStorage; } catch { /* Device storage can be disabled. */ }
-      matcher.current = makeTapMatcher(readTapPattern(browserStorage));
-    };
-    load();
-    // A change in the private dashboard in another tab should apply on return.
-    window.addEventListener('pageshow', load);
-    window.addEventListener('storage', load);
-    return () => {
-      window.removeEventListener('pageshow', load);
-      window.removeEventListener('storage', load);
-    };
-  }, []);
+  const state = useRef({ taps: [], last: 0, waiting: false });
   if (!enabled) return <h1>Clinston<br/>Antony<span>.</span></h1>;
   const letters = (word, offset) => [...word].map((letter, index) => (
     <span key={offset + index} data-tap-letter={offset + index}>{letter}</span>
   ));
-  return <h1 className="portfolio-name-shortcut" aria-label="Clinston Antony" onClick={event => {
-    // A touch or pointer click counts; the title remains a normal heading for assistive technology.
-    const wordPosition = event.target.dataset.tapLetter;
-    if (wordPosition !== undefined && matcher.current?.(Number(wordPosition))) {
-      window.location.assign('/private/');
-    } else if (wordPosition === undefined) {
-      matcher.current?.(-1);
-    }
-  }}>
+  async function attempt(event) {
+    const current = state.current;
+    if (current.waiting) return;
+    const position = event.target.dataset.tapLetter;
+    if (position === undefined) { current.taps = []; return; }
+    const now = Date.now();
+    if (now - current.last > 5000 || now < current.last) current.taps = [];
+    current.last = now;
+    current.taps.push(Number(position));
+    if (current.taps.length !== 4) return;
+    const pattern = current.taps;
+    current.taps = [];
+    current.waiting = true;
+    try {
+      // Even a verified match only navigates to the existing server-gated sign-in page.
+      const result = await fetch('/private/shortcut/check', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pattern }),
+      });
+      if (result.ok) window.location.assign('/private/');
+    } catch { /* The private bookmark remains available if the network is offline. */ }
+    finally { current.waiting = false; }
+  }
+  return <h1 className="portfolio-name-shortcut" aria-label="Clinston Antony" onClick={attempt}>
     {letters('Clinston', 0)}<br/>{letters('Antony', 8)}<span>.</span>
   </h1>;
 }

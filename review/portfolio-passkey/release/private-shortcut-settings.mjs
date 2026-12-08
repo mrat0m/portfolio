@@ -1,38 +1,36 @@
-// On-device preference only; no pattern or device information is sent to the server.
-import { readTapPattern, saveTapPattern, resetTapPattern } from '/private/tap-shortcut.mjs';
+// The current pattern is never returned from the server. Replace it after passkey sign-in.
 const panel=document.getElementById('portfolio-shortcut-settings');
 if(panel){
  const letters=[...'ClinstonAntony'];
  const output=document.getElementById('portfolio-shortcut-message');
  const choice=document.getElementById('portfolio-shortcut-choices');
- let storage;
- try{storage=window.localStorage;}catch{ /* A blocked preference must not stop dashboard use. */ }
  let draft=[];
- function draw(){
-  const labels=letters.map((_,i)=>i+1);
-  choice.replaceChildren(...labels.map(position=>{
-   const b=document.createElement('button');
-   b.type='button';
-   b.textContent=letters[position-1];
-   b.setAttribute('aria-label','Letter '+letters[position-1]+', position '+position);
-   b.addEventListener('click',()=>{
-    if(draft.length===8)return;
-    draft.push(position-1);
-    output.textContent='New sequence: '+draft.map(i=>letters[i]+' ('+(i+1)+')').join(', ');
-   });
-   return b;
-  }));
+ for(let index=0;index<letters.length;index++){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=letters[index];
+  b.setAttribute('aria-label','Letter '+letters[index]+', position '+(index+1));
+  b.addEventListener('click',()=>{
+   if(draft.length===4)return;
+   draft.push(index);output.textContent=draft.length+' of 4 taps chosen.';
+  });
+  choice.append(b);
  }
- draw();
- const showCurrent=()=>output.textContent='Saved sequence on this device: '+readTapPattern(storage).map(i=>letters[i]+' ('+(i+1)+')').join(', ');
- showCurrent();
- document.getElementById('portfolio-shortcut-clear').addEventListener('click',()=>{draft=[];output.textContent='Tap four to eight letters to choose a new shortcut.';});
- document.getElementById('portfolio-shortcut-save').addEventListener('click',()=>{
-  if(draft.length<4){output.textContent='Choose at least four letters.';return;}
-  const ok=saveTapPattern(storage,draft);
-  if(ok){draft=[];showCurrent();}else output.textContent='This browser did not let me save the shortcut.';
+ document.getElementById('portfolio-shortcut-clear').addEventListener('click',()=>{
+  draft=[];output.textContent='Choose four letters in order.';
  });
- document.getElementById('portfolio-shortcut-reset').addEventListener('click',()=>{
-  if(resetTapPattern(storage)){draft=[];showCurrent();}else output.textContent='This browser did not let me reset the shortcut.';
+ async function change(button,pattern){
+  button.disabled=true;
+  try{
+   const response=await fetch('/private/shortcut/settings',{method:'POST',credentials:'same-origin',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({pattern})});
+   if(!response.ok)throw new Error();
+   draft=[];output.textContent=pattern?'Shortcut updated.':'Shortcut disabled.';
+  }catch{output.textContent='Could not change the shortcut. Sign in again and retry.';}
+  finally{button.disabled=false;}
+ }
+ document.getElementById('portfolio-shortcut-save').addEventListener('click',event=>{
+  if(draft.length!==4){output.textContent='Choose four letters.';return;}
+  void change(event.currentTarget,[...draft]);
  });
+ document.getElementById('portfolio-shortcut-reset').addEventListener('click',event=>void change(event.currentTarget,null));
 }

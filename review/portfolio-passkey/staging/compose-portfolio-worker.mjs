@@ -3,6 +3,7 @@ import {portfolioPasskey} from '../portfolio-passkey.mjs';
 import {portfolioPasskeyStore} from '../portfolio-passkey-store.mjs';
 import {privatePortfolioRoutes} from '../private-routes.mjs';
 import {portfolioRateLimiter} from './rate-limit.mjs';
+import {createShortcutVerifier} from '../shortcut-crypto.mjs';
 
 const canonical='https://clinston.astropoint.co.uk';
 const privatePath=(path)=>path==='/private'||path.startsWith('/private/');
@@ -32,15 +33,17 @@ export function composePortfolioWorker({publicWorker,assets}) {
    }
    const ownerHandle=env.PORTFOLIO_OWNER_HANDLE;
    const db=env.PORTFOLIO_AUTH_DB;
+   const limiter=portfolioRateLimiter({db,edge:env.PORTFOLIO_EDGE_RATE,ownerHandle});
+   const shortcut=enrollmentOnly?null:createShortcutVerifier({secret:env.PORTFOLIO_SHORTCUT_KEY,db,allow:limiter});
    const passkey=portfolioPasskey({
     store:portfolioPasskeyStore(db),ownerHandle,
     // This fixed state is managed outside the web application; no owner can be selected by a request.
     ownerIsActive:async()=>env.PORTFOLIO_OWNER_ENABLED==='true',
-    allowRequest:portfolioRateLimiter({db,edge:env.PORTFOLIO_EDGE_RATE,ownerHandle}),
+    allowRequest:limiter,
     // This Worker has no public enrollment-code issuer; privileged setup writes only a one-time hash.
     authoriseSetup:async()=>false,
    });
-   const route=privatePortfolioRoutes({passkey,privateAssets:assets,enrollmentOnly,
+   const route=privatePortfolioRoutes({passkey,privateAssets:assets,enrollmentOnly,shortcut,
     allowEnrollment:enrollmentOnly||env.PORTFOLIO_ENROLLMENT_ENABLED==='true',
     async trackerRecords(httpMethod,verifiedOwner,input) {
      const action=verbs[httpMethod];

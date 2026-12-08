@@ -2,8 +2,9 @@
 const buckets = new Map([
  ['enroll/start', 'enroll'], ['enroll/finish', 'enroll'],
  ['login/start', 'login'], ['login/finish', 'login'],
+ ['shortcut/check', 'shortcutCheck'], ['shortcut/settings', 'shortcutSettings'],
 ]);
-const caps = {enroll: 12, login: 30};
+const caps = {enroll: 12, login: 30, shortcutCheck: 12, shortcutSettings: 6};
 
 export function portfolioRateLimiter({db, edge, ownerHandle, now=()=>Math.floor(Date.now()/1000)}) {
  return async (req, operation) => {

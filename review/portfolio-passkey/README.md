@@ -46,11 +46,19 @@ Build the portfolio with `REACT_APP_PRIVATE_SHORTCUT=true` only after
 the independent passkey login is ready. The Home heading keeps its normal
 layout. Tapping the chosen letter positions opens `/private/` and never
 authenticates anyone. The dashboard’s shortcut settings stay behind the
-portfolio session; changes apply only to the current browser, not across
-devices. The regular bookmark continues to work without a shortcut.
+portfolio session. No shortcut is configured by default: the signed-in owner
+sets four letter positions, and the Worker stores only an HMAC generated with
+a separate random secret, never the pattern itself or a browser preference.
+The same configured sequence works on supported browsers. Rate limits apply
+to guesses; a successful match returns no session. The regular private bookmark
+continues to work without a shortcut and always requires passkey verification.
 
 The authenticated tracker template is a private build input, not a public
 static asset. The checkout can run the mobile shortcut fixture against the
 compiled public build and the combined fixture against the private packaged
 template and an isolated fake tracker Worker. No live changes are made by
-these tests.
+these tests. For a later release, apply the additive shortcut table migration and
+set a new, independently generated 32-byte base64url `PORTFOLIO_SHORTCUT_KEY`
+secret only for the portfolio Worker. There is no shortcut endpoint during
+device-enrollment-only mode. Rotating the key makes the old tag unusable; the
+signed-in owner can set a replacement.

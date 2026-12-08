@@ -17,6 +17,7 @@ const dataSource=await readFile(resolve(process.env.PORTFOLIO_TRACKER_SOURCE),'u
 const owner=dataSource.match(/const trackerOwner = "([^"]+)"/)?.[1];
 assert.ok(owner);
 const ownerHandle=randomBytes(32).toString('base64url');
+const shortcutKey=randomBytes(32).toString('base64url');
 let mf;
 async function seed(db,recover=false){
  const {code,batch}=makeOwnerSetupBatch({ownerVerified:true,recover,revocationConfirmed:recover});
@@ -31,7 +32,7 @@ try{
    ratelimits:{PORTFOLIO_EDGE_RATE:{simple:{limit:100,period:60}}},
    serviceBindings:only?{}:{PORTFOLIO_TRACKER:{name:'astro',entrypoint:'PortfolioTrackerEntrypoint'}},
    bindings:{PORTFOLIO_PRIVATE_ENABLED:'true',PORTFOLIO_OWNER_ENABLED:'true',PORTFOLIO_ENROLLMENT_ENABLED:'true',
-    ...(only?{PORTFOLIO_ENROLLMENT_ONLY:'true'}:{}),PORTFOLIO_OWNER_HANDLE:ownerHandle}},
+    ...(only?{PORTFOLIO_ENROLLMENT_ONLY:'true'}:{}),PORTFOLIO_OWNER_HANDLE:ownerHandle,PORTFOLIO_SHORTCUT_KEY:shortcutKey}},
   {name:'astro',modules:true,scriptPath:astroPath,compatibilityDate:'2026-05-15',d1Databases:{DB:'fake-tracker'},
    bindings:{PORTFOLIO_TRACKER_RPC_ENABLED:'true',PORTFOLIO_TRACKER_OWNER_ID:owner,ADMIN_USER_IDS:owner}},
  ]});
@@ -40,6 +41,8 @@ try{
  const schema=await readFile(new URL('../portfolio-passkey.sql',import.meta.url),'utf8');
  await init.batch(schema.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>init.prepare(s)));
  const request=(...args)=>mf.dispatchFetch(...args);
+ const shortcut=(mode,pattern,from=origin)=>request(origin+'/private/shortcut/'+mode,{method:'POST',headers:{Origin:from,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.90'},body:JSON.stringify({pattern})});
+ assert.equal((await shortcut('check',[1,2,3,4])).status,404);
  assert.equal((await request(origin+'/private',{redirect:'manual'})).headers.get('Location'),'https://astropoint.co.uk/manage/job-search');
  for(const p of ['records','app.js','style.css','shortcut-settings.mjs'])assert.equal((await request(origin+'/private/'+p)).status,404);
  await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(init),expectedSignedOut:404,async afterSignIn(page){
@@ -58,14 +61,25 @@ try{
  assert.equal((await astro.fetch('https://astro.fixture/private/records')).status,404);
  assert.equal((await request(origin+'/private/app.js')).status,401);
  assert.equal((await request(origin+'/private/shortcut-settings.mjs')).status,401);
+ assert.equal((await shortcut('settings',[1,2,3,4])).status,401);
+ assert.equal((await shortcut('check',[1,2,3,4],'https://astropoint.co.uk')).status,403);
  await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(auth),async afterSignIn(page){
   await page.getByRole('heading',{name:'Job search dashboard'}).waitFor();
   await page.getByText('Tap shortcut',{exact:true}).click();
   for(const position of [2,3,4,5])await page.getByRole('button',{name:new RegExp('position '+position+'$')}).click();
   await page.getByRole('button',{name:'Save shortcut'}).click();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-tap-shortcut-v1')),'[1,2,3,4]');
-  await page.getByRole('button',{name:'Reset shortcut'}).click();
+  await page.getByText('Shortcut updated.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-tap-shortcut-v1')),null);
+  const stored=await auth.prepare('SELECT tag FROM portfolio_shortcut WHERE singleton=1').first();
+  assert.match(stored.tag,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await shortcut('check',[2,1,3,4])).status,403);
+  const match=await shortcut('check',[1,2,3,4]);
+  assert.equal(match.status,200);
+  assert.deepEqual(match.headers.getSetCookie(),[]);
+  assert.equal((await request(origin+'/private/records')).status,401);
+  await page.getByRole('button',{name:'Disable shortcut'}).click();
+  await page.getByText('Shortcut disabled.',{exact:true}).waitFor();
+  assert.equal((await shortcut('check',[1,2,3,4])).status,403);
   await page.getByRole('button',{name:'Add application'}).click();
   await page.getByLabel('Job title').fill('Synthetic Analyst');
   await page.getByLabel('Company').fill('Synthetic Example Ltd');
