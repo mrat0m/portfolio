@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { privatePortfolioRoutes } from './private-routes.mjs';
-const origin='https://clinston-portfolio.astropoint.co.uk';
+const origin='https://clinston.astropoint.co.uk';
 let calls=[];
 const passkey={
  async identity(req){return req.headers.get('cookie')==='session-fixture'?{ownerHandle:'fixed-owner'}:null;},

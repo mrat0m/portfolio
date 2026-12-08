@@ -20,6 +20,8 @@ export function compilePrivateTracker(source){
  trackerHTML=replaceOne(trackerHTML,old+'/app.js','/private/app.js');
  trackerHTML=replaceOne(trackerHTML,'<button id="new" class="primary">Add application</button>',
   '<div class="portfolio-controls"><button id="new" class="primary">Add application</button><button id="portfolio-logout" type="button">Sign out</button><span id="portfolio-logout-status" role="status"></span></div>');
+ // The preference controls are in the gated dashboard, not in the public portfolio.
+ trackerHTML=replaceOne(trackerHTML,'</header>','</header><details id="portfolio-shortcut-settings" class="panel"><summary>Tap shortcut</summary><p>This optional shortcut opens sign-in on this device only. Use your private bookmark any time.</p><div id="portfolio-shortcut-choices" class="portfolio-controls" aria-label="Name letters"></div><p id="portfolio-shortcut-message" role="status"></p><div class="portfolio-controls"><button id="portfolio-shortcut-clear" type="button">Start a new sequence</button><button id="portfolio-shortcut-save" type="button">Save shortcut</button><button id="portfolio-shortcut-reset" type="button">Reset shortcut</button></div></details><script type="module" src="/private/shortcut-settings.mjs"></script>');
  let trackerScript=replaceOne(a.js,old+'/records','/private/records');
  if([trackerHTML,a.css,trackerScript].some(s=>s.includes(old))) throw new Error('Unexpected legacy tracker references remain');
  trackerScript+=`\n// End only this portfolio session; the existing AstroPoint sign-in is independent.

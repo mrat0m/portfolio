@@ -8,7 +8,7 @@ assert.ok(artifact,'Set PORTFOLIO_PUBLIC_ARTIFACT to the deployed Worker module'
 const {chromium}=await import(process.env.PORTFOLIO_PLAYWRIGHT || 'playwright');
 const {default:publicWorker}=await import(pathToFileURL(artifact));
 const composed=composePortfolioWorker({publicWorker,assets:{}});
-const canonical='https://clinston-portfolio.astropoint.co.uk';
+const canonical='https://clinston.astropoint.co.uk';
 const served=handler=>createServer(async(req,res)=>{
  try{
   const result=await handler.fetch(new Request(canonical+req.url,{method:req.method}),{});

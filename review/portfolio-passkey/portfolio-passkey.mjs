@@ -1,8 +1,8 @@
 // Portfolio-owned passkeys. This module has no Cloudflare Access dependency and issues no AstroPoint session.
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 
-const origin = 'https://clinston-portfolio.astropoint.co.uk';
-const rpID = 'clinston-portfolio.astropoint.co.uk';
+const origin = 'https://clinston.astropoint.co.uk';
+const rpID = 'clinston.astropoint.co.uk';
 const base = '/private/auth/';
 const flowCookie = '__Host-portfolio-flow', sessionCookie = '__Host-portfolio-session';
 const flowTTL = 120, sessionTTL = 900;

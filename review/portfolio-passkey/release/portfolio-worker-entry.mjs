@@ -6,4 +6,6 @@ import signInHTML from '../sign-in.html';
 import verifiedHTML from './verified.html';
 import signInScript from 'release-text:../sign-in.mjs';
 import passkeyBrowser from 'release-text:../portfolio-passkey-browser.mjs';
-export default composePortfolioWorker({publicWorker,assets:{...tracker,signInHTML,verifiedHTML,signInScript,passkeyBrowser}});
+import tapShortcut from 'release-text:../../../src/tapShortcut.mjs';
+import shortcutSettings from 'release-text:./private-shortcut-settings.mjs';
+export default composePortfolioWorker({publicWorker,assets:{...tracker,signInHTML,verifiedHTML,signInScript,passkeyBrowser,tapShortcut,shortcutSettings}});

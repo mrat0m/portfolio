@@ -4,7 +4,7 @@ import {portfolioPasskeyStore} from '../portfolio-passkey-store.mjs';
 import {privatePortfolioRoutes} from '../private-routes.mjs';
 import {portfolioRateLimiter} from './rate-limit.mjs';
 
-const canonical='https://clinston-portfolio.astropoint.co.uk';
+const canonical='https://clinston.astropoint.co.uk';
 const privatePath=(path)=>path==='/private'||path.startsWith('/private/');
 const csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
 const noStore={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};

@@ -10,7 +10,7 @@ assert.throws(()=>makeOwnerSetupBatch({ownerVerified:false}));
 const {Miniflare}=await import(process.env.PORTFOLIO_MINIFLARE||'miniflare');
 const {build}=await import(process.env.PORTFOLIO_ESBUILD||'esbuild');
 const dir=await mkdtemp(join(process.cwd(),'.release-combined-'));
-const origin='https://clinston-portfolio.astropoint.co.uk';
+const origin='https://clinston.astropoint.co.uk';
 const authPath=join(dir,'front.mjs'), astroPath=join(dir,'back.mjs');
 const rpc=resolve(process.env.PORTFOLIO_RPC_REVIEW);
 const dataSource=await readFile(resolve(process.env.PORTFOLIO_TRACKER_SOURCE),'utf8');
@@ -41,7 +41,7 @@ try{
  await init.batch(schema.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>init.prepare(s)));
  const request=(...args)=>mf.dispatchFetch(...args);
  assert.equal((await request(origin+'/private',{redirect:'manual'})).headers.get('Location'),'https://astropoint.co.uk/manage/job-search');
- for(const p of ['records','app.js','style.css'])assert.equal((await request(origin+'/private/'+p)).status,404);
+ for(const p of ['records','app.js','style.css','shortcut-settings.mjs'])assert.equal((await request(origin+'/private/'+p)).status,404);
  await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(init),expectedSignedOut:404,async afterSignIn(page){
   await page.getByRole('heading',{name:'Passkey verified'}).waitFor();
   assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),404);
@@ -57,8 +57,15 @@ try{
  const astro=await mf.getWorker('astro');
  assert.equal((await astro.fetch('https://astro.fixture/private/records')).status,404);
  assert.equal((await request(origin+'/private/app.js')).status,401);
+ assert.equal((await request(origin+'/private/shortcut-settings.mjs')).status,401);
  await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(auth),async afterSignIn(page){
   await page.getByRole('heading',{name:'Job search dashboard'}).waitFor();
+  await page.getByText('Tap shortcut',{exact:true}).click();
+  for(const position of [2,3,4,5])await page.getByRole('button',{name:new RegExp('position '+position+'$')}).click();
+  await page.getByRole('button',{name:'Save shortcut'}).click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-tap-shortcut-v1')),'[1,2,3,4]');
+  await page.getByRole('button',{name:'Reset shortcut'}).click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-tap-shortcut-v1')),null);
   await page.getByRole('button',{name:'Add application'}).click();
   await page.getByLabel('Job title').fill('Synthetic Analyst');
   await page.getByLabel('Company').fill('Synthetic Example Ltd');

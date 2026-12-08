@@ -6,7 +6,7 @@ const path=process.env.PORTFOLIO_PUBLIC_ARTIFACT;
 assert.ok(path,'Set PORTFOLIO_PUBLIC_ARTIFACT to a locally saved deployed Worker module');
 const {default:publicWorker}=await import(pathToFileURL(path));
 const worker=composePortfolioWorker({publicWorker,assets:{}});
-const url='https://clinston-portfolio.astropoint.co.uk';
+const url='https://clinston.astropoint.co.uk';
 for (const route of ['/','/about','/contact','/portfolio-logo.png','/manifest.json','/resume.pdf']) {
  const req=new Request(url+route);
  const before=await publicWorker.fetch(req),after=await worker.fetch(req,{});

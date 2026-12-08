@@ -16,7 +16,7 @@ const db={prepare:statement,async batch(jobs){
  sql.exec('BEGIN IMMEDIATE');try{const result=jobs.map(job=>job.run());sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}
 }};
 const store=portfolioPasskeyStore(db);
-const origin='https://clinston-portfolio.astropoint.co.uk';
+const origin='https://clinston.astropoint.co.uk';
 const ownerHandle='A'.repeat(43), id='sample_passkey_id';
 let now=1_000, live=true, allowed=true, counter=0;
 const ownerProof={};

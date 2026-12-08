@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 export async function buildPortfolioWorker({publicArtifact,privateArtifact,output,fixtureOrigin,externalPublic=false}) {
  const {build}=await import(process.env.PORTFOLIO_ESBUILD || 'esbuild');
  if(!publicArtifact||!privateArtifact||!output)throw new Error('Explicit release inputs required');
- const canonical='https://clinston-portfolio.astropoint.co.uk';
+ const canonical='https://clinston.astropoint.co.uk';
  // Fixture origin is restricted to this isolated exercise. The production build cannot use a preview RP.
  if(fixtureOrigin&&fixtureOrigin!=='https://portfolio-passkey-fixture.holy-salad-2611.workers.dev')
   throw new Error('Unexpected fixture origin');

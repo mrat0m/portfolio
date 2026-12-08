@@ -1,5 +1,5 @@
 // Compose this handler with the existing public worker. Return null for every non-private route.
-export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, origin='https://clinston-portfolio.astropoint.co.uk',enrollmentOnly=false,allowEnrollment=true}){
+export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, origin='https://clinston.astropoint.co.uk',enrollmentOnly=false,allowEnrollment=true}){
  const home='/private/', records=home+'records';
  const secureHeaders={
   'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff',
@@ -16,6 +16,7 @@ export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, 
   [home+'app.js',['trackerScript','application/javascript; charset=utf-8',true]],
   [home+'style.css',['trackerStyle','text/css; charset=utf-8',true]],
   [home+'tap-shortcut.mjs',['tapShortcut','application/javascript; charset=utf-8',true]],
+  [home+'shortcut-settings.mjs',['shortcutSettings','application/javascript; charset=utf-8',true]],
  ]);
  async function body(req){
   if((req.headers.get('content-type')||'').split(';')[0]!=='application/json'||!req.body)throw Error('JSON required');

@@ -7,7 +7,7 @@ const {Miniflare}=await import(process.env.PORTFOLIO_MINIFLARE || 'miniflare');
 const {build}=await import(process.env.PORTFOLIO_ESBUILD || 'esbuild');
 const dir=await mkdtemp(join(process.cwd(),'.portfolio-worker-'));
 const scriptPath=join(dir,'worker.mjs');
-const origin='https://clinston-portfolio.astropoint.co.uk';
+const origin='https://clinston.astropoint.co.uk';
 const publicArtifact=process.env.PORTFOLIO_PUBLIC_ARTIFACT;
 const code='BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const digest=createHash('sha256').update(code).digest('base64url');
@@ -49,7 +49,7 @@ try {
  const winner=attempts.find(r=>r.status===200);
  assert.match(winner.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
  const options=await winner.json();
- assert.equal(options.rp.id,'clinston-portfolio.astropoint.co.uk');
+ assert.equal(options.rp.id,'clinston.astropoint.co.uk');
  assert.equal(options.authenticatorSelection.userVerification,'required');
  // A restart cannot bring a previously consumed setup code back.
  await mf.dispose();

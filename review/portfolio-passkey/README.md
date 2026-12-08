@@ -1,6 +1,6 @@
 # Portfolio-first passkey — review only
 
-The public portfolio remains open. The private entry will be `/private/` on the exact host `clinston-portfolio.astropoint.co.uk`. The deployment uses a passkey issued directly to that site, not an Access login or an AstroPoint account session. The tap gesture only leads to that entry point.
+The public portfolio remains open. The private entry will be `/private/` on the exact host `clinston.astropoint.co.uk`. The deployment uses a passkey issued directly to that site, not an Access login or an AstroPoint account session. The tap gesture only leads to that entry point.
 
 The server module and its SQL store are isolated from production. They require an independently verified owner bootstrap, a trusted per-account and per-client rate limiter, a dedicated authentication database, and a separate scoped service connection for tracker data. None is connected here. No sign-in route, gesture, secret or session has been deployed.
 
@@ -39,3 +39,18 @@ browser credentials or attaches a general AstroPoint database. The off toggle
 stops the private Worker path; it does not change the existing edge bookmark.
 A real browser still needs to confirm that the proposed CSP does not affect the
 public layout. No deployment or bind should be inferred from the test.
+
+## Optional name shortcut
+
+Build the portfolio with `REACT_APP_PRIVATE_SHORTCUT=true` only after
+the independent passkey login is ready. The Home heading keeps its normal
+layout. Tapping the chosen letter positions opens `/private/` and never
+authenticates anyone. The dashboard’s shortcut settings stay behind the
+portfolio session; changes apply only to the current browser, not across
+devices. The regular bookmark continues to work without a shortcut.
+
+The authenticated tracker template is a private build input, not a public
+static asset. The checkout can run the mobile shortcut fixture against the
+compiled public build and the combined fixture against the private packaged
+template and an isolated fake tracker Worker. No live changes are made by
+these tests.

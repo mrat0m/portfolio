@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import drawing from './assets/qwerty.svg';
 import './App.css';
+import PortfolioName from './PortfolioName';
 
 const github = 'https://github.com/mrat0m';
 const linkedin = 'https://www.linkedin.com/in/clinston-antony-parappillil-sony-16560b238/';
@@ -22,7 +23,7 @@ function Projects() {
     <article key={title}><small>{tools}</small><h3>{title}</h3><p>{summary}</p>{url && <a href={url}>View source ↗</a>}</article>)}</div></section>;
 }
 function Home() {
-  return <><section className="hero"><div><small>Cybersecurity · Software development</small><h1>Clinston<br/>Antony<span>.</span></h1><p>I study how threats show up in network traffic and build software that helps people in their daily work.</p><div className="actions"><Link className="button" to="/about">About me →</Link></div></div><figure><img src={drawing} alt="Laptop illustration from my original portfolio"/></figure></section><Projects/></>;
+  return <><section className="hero"><div><small>Cybersecurity · Software development</small><PortfolioName/><p>I study how threats show up in network traffic and build software that helps people in their daily work.</p><div className="actions"><Link className="button" to="/about">About me →</Link></div></div><figure><img src={drawing} alt="Laptop illustration from my original portfolio"/></figure></section><Projects/></>;
 }
 function Education() {
   return <section className="section"><h2>Education</h2>{education.map(([years, course, school]) => <article className="row" key={course}><small>{years}</small><div><h3>{course}</h3><p>{school}</p></div></article>)}</section>;
