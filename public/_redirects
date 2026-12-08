@@ -1,1 +1,10 @@
+/resume / 302
+/resume/* / 302
+/cv / 302
+/cv/* / 302
+/curriculum-vitae / 302
+/curriculum-vitae/* / 302
+/resume.pdf / 302
+/cv.pdf / 302
+/curriculum-vitae.pdf / 302
 /* /index.html 200
