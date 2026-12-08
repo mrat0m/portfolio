@@ -36,7 +36,7 @@ function Skills() {
   }).map(([group, items]) => <div className="row" key={group}><dt>{group}</dt><dd>{items}</dd></div>)}</dl></section>;
 }
 function About() {
-  return <><h1 className="page-title">About me<span>.</span></h1><p className="intro">I’m Clinston Antony Parappillil Sony. I grew up in Kerala, studied computer applications at Rajagiri and moved to Portsmouth for my master’s degree. My interests span network security, digital forensics and web development.</p><Education/><Skills/></>;
+  return <><h1 className="page-title">About me<span>.</span></h1><p className="intro">I studied for a Bachelor of Computer Applications at Rajagiri College of Management and Applied Sciences, then moved to Portsmouth to complete my MSc in Cyber Security and Forensic Information Technology. My interests span network security, digital forensics and web development.</p><Education/><Skills/><section className="section"><h2>Management skills</h2><p>In restaurant shift leadership, I coordinate teams, coach and train colleagues, prioritise work during busy periods, and report or escalate issues that need follow-up.</p></section></>;
 }
 function Contact() {
   return <><h1 className="page-title">Get in touch<span>.</span></h1><p className="intro">For cybersecurity roles, IT support opportunities or questions about my projects, reach me here.</p><div className="contact"><a href={'mailto:' + email}>{email} ↗</a><a href={linkedin}>LinkedIn ↗</a><a href={github}>GitHub ↗</a></div></>;
