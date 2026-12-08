@@ -17,3 +17,8 @@ CREATE TABLE IF NOT EXISTS portfolio_sessions (
 CREATE INDEX IF NOT EXISTS portfolio_setup_expiry ON portfolio_setup(expires);
 CREATE INDEX IF NOT EXISTS portfolio_flow_expiry ON portfolio_flows(expires);
 CREATE INDEX IF NOT EXISTS portfolio_session_expiry ON portfolio_sessions(expires);
+
+-- At most one moving time window per portfolio owner and operation category.
+CREATE TABLE IF NOT EXISTS portfolio_rate_buckets (
+ bucket TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL CHECK (count > 0)
+);
