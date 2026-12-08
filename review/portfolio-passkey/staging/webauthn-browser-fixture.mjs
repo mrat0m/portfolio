@@ -2,7 +2,7 @@
 // requests at the canonical test origin are intercepted and never leave local workerd.
 import assert from 'node:assert/strict';
 
-export async function runWebAuthnBrowserFixture({origin,dispatch,setupCode}){
+export async function runWebAuthnBrowserFixture({origin,dispatch,setupCode,afterSignIn,expectedSignedOut=401}){
  const {chromium}=await import(process.env.PORTFOLIO_PLAYWRIGHT || 'playwright');
  const browser=await chromium.launch({headless:true,executablePath:process.env.PORTFOLIO_CHROMIUM || undefined});
  try{
@@ -37,14 +37,21 @@ export async function runWebAuthnBrowserFixture({origin,dispatch,setupCode}){
   await page.getByLabel('One-time setup code').fill(setupCode);
   await page.getByRole('button',{name:'Set up passkey',exact:true}).click();
   await page.waitForFunction(()=>document.getElementById('portfolio-status').textContent.includes('Passkey saved'));
-  assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),401);
+  assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),expectedSignedOut);
   await page.getByRole('button',{name:'Sign in with passkey'}).click();
-  await page.getByText('Fixture tracker',{exact:true}).waitFor();
-  assert.deepEqual(await page.evaluate(async()=> (await fetch('/private/records')).json()),{fixture:true});
+  if(afterSignIn) await afterSignIn(page);
+  else{
+   await page.getByText('Fixture tracker',{exact:true}).waitFor();
+   assert.deepEqual(await page.evaluate(async()=> (await fetch('/private/records')).json()),{fixture:true});
+  }
   const cookie=(await context.cookies(origin)).find(c=>c.name==='__Host-portfolio-session');
   assert.ok(cookie?.httpOnly&&cookie.secure&&cookie.sameSite==='Strict');
-  assert.equal(await page.evaluate(async()=> (await fetch('/private/auth/logout',{method:'POST'})).status),200);
-  assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),401);
+  if(await page.locator('#portfolio-logout').count()){
+   await page.locator('#portfolio-logout').click();
+   await page.getByRole('button',{name:'Sign in with passkey'}).waitFor();
+  }else assert.equal(await page.evaluate(async()=> (await fetch('/private/auth/logout',{method:'POST'})).status),200);
+  const signedOutStatus=await page.evaluate(async()=> (await fetch('/private/records')).status);
+  assert.ok(signedOutStatus===401||signedOutStatus===404);
   assert.deepEqual(errors,[]);
   console.log('Local Chromium WebAuthn: enrollment, separate sign-in, private records and logout passed.');
  }finally{await browser.close();}

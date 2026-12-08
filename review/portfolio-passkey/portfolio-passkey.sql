@@ -22,3 +22,9 @@ CREATE INDEX IF NOT EXISTS portfolio_session_expiry ON portfolio_sessions(expire
 CREATE TABLE IF NOT EXISTS portfolio_rate_buckets (
  bucket TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL CHECK (count > 0)
 );
+
+-- A recovery transaction changes the generation so a previously started setup cannot add a key afterwards.
+CREATE TABLE IF NOT EXISTS portfolio_generation (
+ singleton INTEGER PRIMARY KEY CHECK (singleton=1), generation INTEGER NOT NULL CHECK (generation >= 0)
+);
+INSERT OR IGNORE INTO portfolio_generation(singleton,generation) VALUES (1,0);

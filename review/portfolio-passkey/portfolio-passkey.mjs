@@ -80,27 +80,32 @@ export function portfolioPasskey({store, ownerHandle, ownerIsActive, allowReques
    const time=now();
    if(operation.endsWith('/start')){
     const credentials=await store.listCredentials();
+    const generation=enrolling?await store.generation():null;
     if(enrolling){
      // The setup code is minted through a trusted owner-only channel, never by this unauthenticated route.
-     if(credentials.length>=3||!opaque(body.setupCode)||!await store.consumeSetup(await hash(body.setupCode),time))return response({error:'Setup unavailable'},403);
+     if(!Number.isSafeInteger(generation)||credentials.length>=3||!opaque(body.setupCode)||!await store.consumeSetup(await hash(body.setupCode),time))return response({error:'Setup unavailable'},403);
     }else if(!credentials.length)return response({error:'Sign-in unavailable'},403);
     const options=enrolling
      ? await verifier.generateRegistrationOptions({rpName:'Clinston Antony Private Tracker',rpID,userName:'Portfolio owner',userID:decode(ownerHandle),attestationType:'none',excludeCredentials:credentials.map(c=>({id:c.id})),authenticatorSelection:{residentKey:'required',userVerification:'required'}})
      : await verifier.generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:credentials.map(c=>({id:c.id}))});
     const secret=newToken();
-    await store.putFlow(await hash(secret),mode,options.challenge,time+flowTTL);
+    await store.putFlow(await hash(secret),mode,enrolling?generation+':'+options.challenge:options.challenge,time+flowTTL);
     return response(options,200,[secureCookie(flowCookie,secret,flowTTL)]);
    }
 
    const flow=readCookie(req,flowCookie);
    // Consume the challenge exactly once before checking the browser's signed response.
-   const challenge=flow&&await store.consumeFlow(await hash(flow),mode,time);
+   // A setup flow is pinned to the generation it was issued under, even if recovery races issuance.
+   const storedChallenge=flow&&await store.consumeFlow(await hash(flow),mode,time);
+   const enrollment=enrolling&&storedChallenge? /^(\d+):([A-Za-z0-9_-]+)$/.exec(storedChallenge):null;
+   const generation=enrollment?Number(enrollment[1]):null;
+   const challenge=enrolling?enrollment?.[2]:storedChallenge;
    if(!challenge||!credId(body.id)||body.type!=='public-key')return response({error:'Passkey not accepted'},403);
    const clearFlow=secureCookie(flowCookie,'',0);
    if(enrolling){
     const result=await verifier.verifyRegistrationResponse({response:body,...expected(challenge)});
     const credential=result.registrationInfo?.credential;
-    if(!result.verified||!credential||credential.id!==body.id||!await store.insertCredential(credential,3))return response({error:'Passkey not accepted'},403,[clearFlow]);
+    if(!result.verified||!credential||credential.id!==body.id||!await store.insertCredential(credential,3,generation))return response({error:'Passkey not accepted'},403,[clearFlow]);
     // Enrollment never creates a signed-in session. The new passkey must authenticate separately.
     return response({enrolled:true},200,[clearFlow]);
    }

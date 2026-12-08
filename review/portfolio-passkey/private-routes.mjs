@@ -1,5 +1,5 @@
 // Compose this handler with the existing public worker. Return null for every non-private route.
-export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, origin='https://clinston-portfolio.astropoint.co.uk'}){
+export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, origin='https://clinston-portfolio.astropoint.co.uk',enrollmentOnly=false,allowEnrollment=true}){
  const home='/private/', records=home+'records';
  const secureHeaders={
   'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff',
@@ -35,12 +35,15 @@ export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, 
   const url=new URL(req.url), p=url.pathname;
   if(p!=='/private'&&!p.startsWith(home))return null;
   if(url.origin!==origin||url.search)return rejected();
+  // An operator can allow device setup without serving the private dashboard or touching its old bookmark.
+  if(p.startsWith(home+'auth/enroll/')&&!allowEnrollment)return rejected();
   if(p.startsWith(home+'auth/'))return passkey.handle(req);
   if(p==='/private'){
    if(!['GET','HEAD'].includes(req.method))return json({error:'Not allowed'},405);
-   return new Response(null,{status:308,headers:{...secureHeaders,Location:home}});
+   return new Response(null,{status:enrollmentOnly?302:308,headers:{...secureHeaders,Location:enrollmentOnly?'https://astropoint.co.uk/manage/job-search':home}});
   }
   if(p===records){
+   if(enrollmentOnly)return rejected();
    if(!['GET','POST','PUT','DELETE'].includes(req.method))return json({error:'Not allowed'},405);
    if(req.method!=='GET'&&req.headers.get('Origin')!==origin)return json({error:'Not allowed'},403);
    const user=await passkey.identity(req);
@@ -57,13 +60,14 @@ export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, 
   if(!['GET','HEAD'].includes(req.method))return json({error:'Not allowed'},405);
   if(p===home){
    const user=await passkey.identity(req);
-   const shell=user?privateAssets.trackerHTML:privateAssets.signInHTML;
+   const shell=user?(enrollmentOnly?privateAssets.verifiedHTML:privateAssets.trackerHTML):privateAssets.signInHTML;
    if(typeof shell!=='string')return json({error:'Private workspace unavailable'},503);
    return resource(req.method==='HEAD'?null:shell,'text/html; charset=utf-8');
   }
   const a=assets.get(p);
   if(!a)return rejected();
   const [key,type,protectedAsset]=a;
+  if(protectedAsset&&enrollmentOnly)return rejected();
   if(protectedAsset&&!await passkey.identity(req))return json({error:'Sign in first'},401);
   const asset=privateAssets[key];
   if(typeof asset!=='string')return rejected();

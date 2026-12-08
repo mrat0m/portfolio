@@ -1,0 +1,80 @@
+// Two local Workers with separate databases. The browser signs in and writes only synthetic records.
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {makeOwnerSetupBatch} from './operator-setup.mjs';
+import {buildPortfolioWorker} from './build-worker.mjs';
+import {runWebAuthnBrowserFixture} from '../staging/webauthn-browser-fixture.mjs';
+assert.throws(()=>makeOwnerSetupBatch({ownerVerified:false}));
+const {Miniflare}=await import(process.env.PORTFOLIO_MINIFLARE||'miniflare');
+const {build}=await import(process.env.PORTFOLIO_ESBUILD||'esbuild');
+const dir=await mkdtemp(join(process.cwd(),'.release-combined-'));
+const origin='https://clinston-portfolio.astropoint.co.uk';
+const authPath=join(dir,'front.mjs'), astroPath=join(dir,'back.mjs');
+const rpc=resolve(process.env.PORTFOLIO_RPC_REVIEW);
+const dataSource=await readFile(resolve(process.env.PORTFOLIO_TRACKER_SOURCE),'utf8');
+const owner=dataSource.match(/const trackerOwner = "([^"]+)"/)?.[1];
+assert.ok(owner);
+const ownerHandle=randomBytes(32).toString('base64url');
+let mf;
+async function seed(db,recover=false){
+ const {code,batch}=makeOwnerSetupBatch({ownerVerified:true,recover,revocationConfirmed:recover});
+ await db.batch(batch.map(q=>q.params?db.prepare(q.sql).bind(...q.params):db.prepare(q.sql)));
+ return code;
+}
+try{
+ await buildPortfolioWorker({publicArtifact:process.env.PORTFOLIO_PUBLIC_ARTIFACT,privateArtifact:process.env.PORTFOLIO_PRIVATE_ARTIFACT,output:authPath});
+ await build({stdin:{contents:`export {PortfolioTrackerEntrypoint} from './portfolio-tracker-entrypoint.ts';export default{fetch(){return new Response(null,{status:404})}};`,resolveDir:rpc},bundle:true,format:'esm',outfile:astroPath,external:['cloudflare:workers']});
+ const start=(only)=>new Miniflare({d1Persist:join(dir,'auth'),workers:[
+  {name:'portfolio',modules:true,scriptPath:authPath,compatibilityDate:'2026-05-15',d1Databases:{PORTFOLIO_AUTH_DB:'auth-only'},
+   ratelimits:{PORTFOLIO_EDGE_RATE:{simple:{limit:100,period:60}}},
+   serviceBindings:only?{}:{PORTFOLIO_TRACKER:{name:'astro',entrypoint:'PortfolioTrackerEntrypoint'}},
+   bindings:{PORTFOLIO_PRIVATE_ENABLED:'true',PORTFOLIO_OWNER_ENABLED:'true',PORTFOLIO_ENROLLMENT_ENABLED:'true',
+    ...(only?{PORTFOLIO_ENROLLMENT_ONLY:'true'}:{}),PORTFOLIO_OWNER_HANDLE:ownerHandle}},
+  {name:'astro',modules:true,scriptPath:astroPath,compatibilityDate:'2026-05-15',d1Databases:{DB:'fake-tracker'},
+   bindings:{PORTFOLIO_TRACKER_RPC_ENABLED:'true',PORTFOLIO_TRACKER_OWNER_ID:owner,ADMIN_USER_IDS:owner}},
+ ]});
+ mf=start(true);
+ const init=await mf.getD1Database('PORTFOLIO_AUTH_DB','portfolio');
+ const schema=await readFile(new URL('../portfolio-passkey.sql',import.meta.url),'utf8');
+ await init.batch(schema.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>init.prepare(s)));
+ const request=(...args)=>mf.dispatchFetch(...args);
+ assert.equal((await request(origin+'/private',{redirect:'manual'})).headers.get('Location'),'https://astropoint.co.uk/manage/job-search');
+ for(const p of ['records','app.js','style.css'])assert.equal((await request(origin+'/private/'+p)).status,404);
+ await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(init),expectedSignedOut:404,async afterSignIn(page){
+  await page.getByRole('heading',{name:'Passkey verified'}).waitFor();
+  assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),404);
+ }});
+ await mf.dispose();
+ mf=start(false);
+ const back=await mf.getD1Database('DB','astro'), auth=await mf.getD1Database('PORTFOLIO_AUTH_DB','portfolio');
+ await back.batch([
+  back.prepare('CREATE TABLE managed_accounts(id TEXT PRIMARY KEY,status TEXT)'),
+  back.prepare('CREATE TABLE private_job_applications(owner_id TEXT,id TEXT,company TEXT,title TEXT,country TEXT,city TEXT,source TEXT,applied_by TEXT,status TEXT,applied_date TEXT,next_date TEXT,listing_url TEXT,email_url TEXT,notes TEXT,updated_at TEXT,PRIMARY KEY(owner_id,id))'),
+  back.prepare("INSERT INTO managed_accounts VALUES (?, 'active')").bind(owner),
+ ]);
+ const astro=await mf.getWorker('astro');
+ assert.equal((await astro.fetch('https://astro.fixture/private/records')).status,404);
+ assert.equal((await request(origin+'/private/app.js')).status,401);
+ await runWebAuthnBrowserFixture({origin,dispatch:request,setupCode:await seed(auth),async afterSignIn(page){
+  await page.getByRole('heading',{name:'Job search dashboard'}).waitFor();
+  await page.getByRole('button',{name:'Add application'}).click();
+  await page.getByLabel('Job title').fill('Synthetic Analyst');
+  await page.getByLabel('Company').fill('Synthetic Example Ltd');
+  await page.getByRole('button',{name:'Save application'}).click();
+  await page.getByRole('heading',{name:'Synthetic Analyst'}).waitFor();
+  const row=await back.prepare('SELECT company FROM private_job_applications WHERE owner_id=?').bind(owner).first();
+  assert.equal(row.company,'Synthetic Example Ltd');
+  // The record remains in the owner database while operator recovery invalidates this portfolio session.
+  assert.throws(()=>makeOwnerSetupBatch({ownerVerified:true,recover:true}));
+  const recovered=await seed(auth,true);
+  assert.match(recovered,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal(await page.evaluate(async()=> (await fetch('/private/records')).status),401);
+  assert.equal((await back.prepare('SELECT COUNT(*) AS total FROM private_job_applications WHERE owner_id=?').bind(owner).first()).total,1);
+ }});
+ console.log('Full composed portfolio and named tracker worker: packaged UI, enrollment-only isolation, synthetic record write and sign-out passed.');
+}finally{
+ await mf?.dispose();
+ await rm(dir,{recursive:true,force:true});
+}

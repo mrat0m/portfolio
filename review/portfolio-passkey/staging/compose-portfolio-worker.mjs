@@ -25,8 +25,9 @@ export function composePortfolioWorker({publicWorker,assets}) {
     return new Response(original.body,{status:original.status,statusText:original.statusText,headers});
    }
    if (url.origin!==canonical) return new Response(null,{status:404,headers:noStore});
+   const enrollmentOnly=env.PORTFOLIO_ENROLLMENT_ONLY==='true';
    if (env.PORTFOLIO_PRIVATE_ENABLED!=='true' || !env.PORTFOLIO_AUTH_DB || !env.PORTFOLIO_EDGE_RATE ||
-       !env.PORTFOLIO_TRACKER || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_OWNER_HANDLE??'')) {
+       (!enrollmentOnly && !env.PORTFOLIO_TRACKER) || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_OWNER_HANDLE??'')) {
     return new Response(null,{status:503,headers:noStore});
    }
    const ownerHandle=env.PORTFOLIO_OWNER_HANDLE;
@@ -39,7 +40,8 @@ export function composePortfolioWorker({publicWorker,assets}) {
     // This Worker has no public enrollment-code issuer; privileged setup writes only a one-time hash.
     authoriseSetup:async()=>false,
    });
-   const route=privatePortfolioRoutes({passkey,privateAssets:assets,
+   const route=privatePortfolioRoutes({passkey,privateAssets:assets,enrollmentOnly,
+    allowEnrollment:enrollmentOnly||env.PORTFOLIO_ENROLLMENT_ENABLED==='true',
     async trackerRecords(httpMethod,verifiedOwner,input) {
      const action=verbs[httpMethod];
      if (verifiedOwner!==ownerHandle || !action || typeof env.PORTFOLIO_TRACKER[action]!=='function')

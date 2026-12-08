@@ -28,9 +28,14 @@ export function portfolioPasskeyStore(db){
   async findCredential(id){
    return fromRow(await q('SELECT id,public_key,counter,transports FROM portfolio_keys WHERE id=? AND revoked=0',id).first());
   },
-  async insertCredential(key,limit){
-   if(limit!==3||!(key.publicKey instanceof Uint8Array)||key.publicKey.length>4096)return false;
-   const r=await q('INSERT OR IGNORE INTO portfolio_keys (id,public_key,counter,transports) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM portfolio_keys WHERE revoked=0)<?',key.id,toBase64(key.publicKey),key.counter,JSON.stringify(key.transports??[]),limit).run();
+  async generation(){
+   const row=await q('SELECT generation FROM portfolio_generation WHERE singleton=1').first();
+   return Number.isSafeInteger(row?.generation)?row.generation:null;
+  },
+  async insertCredential(key,limit,generation){
+   // A recovery can happen while the signature is being checked. Compare generation in the same insertion.
+   if(limit!==3||!Number.isSafeInteger(generation)||!(key.publicKey instanceof Uint8Array)||key.publicKey.length>4096)return false;
+   const r=await q('INSERT OR IGNORE INTO portfolio_keys (id,public_key,counter,transports) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM portfolio_keys WHERE revoked=0)<? AND EXISTS(SELECT 1 FROM portfolio_generation WHERE singleton=1 AND generation=?)',key.id,toBase64(key.publicKey),key.counter,JSON.stringify(key.transports??[]),limit,generation).run();
    return changed(r);
   },
   // D1 executes the batch transactionally. The marker ties a successful update to exactly this session.
