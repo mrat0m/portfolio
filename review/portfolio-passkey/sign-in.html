@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Private workspace | Clinston Antony</title>
+<main>
+  <h1>Private workspace</h1>
+  <p>Sign in with a passkey saved on your device.</p>
+  <button id="portfolio-login" type="button">Sign in with passkey</button>
+  <p id="portfolio-status" role="status"></p>
+  <!-- Enrollment requires an owner-only setup code; no passwords are collected here. -->
+  <details><summary>Set up a passkey</summary>
+  <form id="portfolio-setup">
+    <label for="portfolio-setup-code">One-time setup code</label>
+    <input id="portfolio-setup-code" name="setupCode" type="password" autocomplete="off" maxlength="43" required>
+    <button type="submit">Set up passkey</button>
+  </form>
+  </details>
+  <p><a href="/">Return to the portfolio</a></p>
+</main>
+<script type="module" src="/private/sign-in.js"></script>
+</html>
