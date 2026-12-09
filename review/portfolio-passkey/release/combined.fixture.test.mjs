@@ -18,6 +18,7 @@ const owner=dataSource.match(/const trackerOwner = "([^"]+)"/)?.[1];
 assert.ok(owner);
 const ownerHandle=randomBytes(32).toString('base64url');
 const shortcutKey=randomBytes(32).toString('base64url');
+const bindToken=randomBytes(32).toString('base64url');
 let mf;
 async function seed(db,recover=false){
  const {code,batch}=makeOwnerSetupBatch({ownerVerified:true,recover,revocationConfirmed:recover});
@@ -32,9 +33,9 @@ try{
    ratelimits:{PORTFOLIO_EDGE_RATE:{simple:{limit:100,period:60}}},
    serviceBindings:only?{}:{PORTFOLIO_TRACKER:{name:'astro',entrypoint:'PortfolioTrackerEntrypoint'}},
    bindings:{PORTFOLIO_PRIVATE_ENABLED:'true',PORTFOLIO_OWNER_ENABLED:'true',PORTFOLIO_ENROLLMENT_ENABLED:'true',
-    ...(only?{PORTFOLIO_ENROLLMENT_ONLY:'true'}:{}),PORTFOLIO_OWNER_HANDLE:ownerHandle,PORTFOLIO_SHORTCUT_KEY:shortcutKey}},
+    ...(only?{PORTFOLIO_ENROLLMENT_ONLY:'true'}:{}),PORTFOLIO_OWNER_HANDLE:ownerHandle,PORTFOLIO_SHORTCUT_KEY:shortcutKey,PORTFOLIO_TRACKER_RPC_TOKEN:bindToken}},
   {name:'astro',modules:true,scriptPath:astroPath,compatibilityDate:'2026-05-15',d1Databases:{DB:'fake-tracker'},
-   bindings:{PORTFOLIO_TRACKER_RPC_ENABLED:'true',PORTFOLIO_TRACKER_OWNER_ID:owner,ADMIN_USER_IDS:owner}},
+   bindings:{PORTFOLIO_TRACKER_RPC_ENABLED:'true',PORTFOLIO_TRACKER_OWNER_ID:owner,ADMIN_USER_IDS:owner,PORTFOLIO_TRACKER_RPC_TOKEN:bindToken}},
  ]});
  mf=start(true);
  const init=await mf.getD1Database('PORTFOLIO_AUTH_DB','portfolio');

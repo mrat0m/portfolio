@@ -16,7 +16,7 @@ async function submit(mode,code){
  }finally{pending=false;login.disabled=false;}
 }
 login.addEventListener('click',()=>submit('login'));
-setup.addEventListener('submit',event=>{
+setup?.addEventListener('submit',event=>{
  event.preventDefault();const code=setup.elements.setupCode.value.trim();setup.reset();
  if(code)submit('enroll',code);
 });

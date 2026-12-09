@@ -6,12 +6,14 @@ export default function PortfolioName() {
   const state = useRef({ taps: [], last: 0, waiting: false });
   if (!enabled) return <h1>Clinston<br/>Antony<span>.</span></h1>;
   const letters = (word, offset) => [...word].map((letter, index) => (
-    <span key={offset + index} data-tap-letter={offset + index}>{letter}</span>
+    <button type="button" key={offset + index} data-tap-letter={offset + index}
+      aria-label={word + ' letter ' + letter + ', position ' + (index + 1)}>{letter}</button>
   ));
   async function attempt(event) {
     const current = state.current;
     if (current.waiting) return;
-    const position = event.target.dataset.tapLetter;
+    const button = event.target.closest?.('button[data-tap-letter]');
+    const position = button?.dataset.tapLetter;
     if (position === undefined) { current.taps = []; return; }
     const now = Date.now();
     if (now - current.last > 5000 || now < current.last) current.taps = [];

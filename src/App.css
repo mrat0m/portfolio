@@ -4,5 +4,15 @@
 @media(max-width:700px){header{align-items:flex-start;flex-wrap:wrap;gap:.5rem}nav{gap:1rem}.hero,.projects{grid-template-columns:1fr}.hero figure{max-width:420px;margin:2rem auto 0;padding:2rem}.row{grid-template-columns:1fr;gap:.25rem}footer{flex-wrap:wrap}.page-title{margin-top:2.5rem}}
 @media print{body{background:white;color:black;font:10pt/1.35 Arial,sans-serif}header,footer,button,.skip{display:none}main{width:100%}.page-title{font-size:22pt;margin:.4rem 0}h2{font-size:15pt;margin:.5rem 0}h3{font-size:11pt}.section,.row{padding:.35rem 0}.projects{display:block}.projects article{border:0;padding:0}.projects article a{display:none}article,.row{break-inside:avoid}.section p{margin:.25rem 0}.row{grid-template-columns:22% 1fr}}
 
-/* Split tap targets inherit the exact existing heading colour and layout. */
-.hero .portfolio-name-shortcut [data-tap-letter] { color: inherit; }
+/* Individual tap targets look like ordinary letters; press feedback does not reveal the sequence. */
+.hero .portfolio-name-shortcut { user-select:none; -webkit-user-select:none; }
+.hero .portfolio-name-shortcut [data-tap-letter] {
+  appearance:none; border:0; padding:0; margin:0; background:none;
+  font:inherit; letter-spacing:inherit; line-height:inherit; color:inherit;
+  cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+}
+.hero .portfolio-name-shortcut [data-tap-letter]:active { opacity:.65; }
+.hero .portfolio-name-shortcut [data-tap-letter]:focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+

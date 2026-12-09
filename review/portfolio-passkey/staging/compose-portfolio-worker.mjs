@@ -28,7 +28,7 @@ export function composePortfolioWorker({publicWorker,assets}) {
    if (url.origin!==canonical) return new Response(null,{status:404,headers:noStore});
    const enrollmentOnly=env.PORTFOLIO_ENROLLMENT_ONLY==='true';
    if (env.PORTFOLIO_PRIVATE_ENABLED!=='true' || !env.PORTFOLIO_AUTH_DB || !env.PORTFOLIO_EDGE_RATE ||
-       (!enrollmentOnly && !env.PORTFOLIO_TRACKER) || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_OWNER_HANDLE??'')) {
+       (!enrollmentOnly && (!env.PORTFOLIO_TRACKER || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_TRACKER_RPC_TOKEN??''))) || !/^[A-Za-z0-9_-]{43}$/.test(env.PORTFOLIO_OWNER_HANDLE??'')) {
     return new Response(null,{status:503,headers:noStore});
    }
    const ownerHandle=env.PORTFOLIO_OWNER_HANDLE;
@@ -51,7 +51,9 @@ export function composePortfolioWorker({publicWorker,assets}) {
       return {status:503,data:{error:'Tracker unavailable'}};
      // Named service entrypoint only. No headers, browser cookies, account selector or generic URLs cross the binding.
      const service=env.PORTFOLIO_TRACKER;
-     return action==='listTrackerRows' ? service.listTrackerRows() : service[action](input);
+     // The service credential exists only on the two Workers, not in a browser cookie or build asset.
+     const token=env.PORTFOLIO_TRACKER_RPC_TOKEN;
+     return action==='listTrackerRows' ? service.listTrackerRows(token) : service[action](token,input);
     },
    });
    return route(req);

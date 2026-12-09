@@ -74,7 +74,7 @@ export function privatePortfolioRoutes({passkey, privateAssets, trackerRecords, 
   if(!['GET','HEAD'].includes(req.method))return json({error:'Not allowed'},405);
   if(p===home){
    const user=await passkey.identity(req);
-   const shell=user?(enrollmentOnly?privateAssets.verifiedHTML:privateAssets.trackerHTML):privateAssets.signInHTML;
+   const shell=user?(enrollmentOnly?privateAssets.verifiedHTML:privateAssets.trackerHTML):(!allowEnrollment&&privateAssets.fullSignInHTML?privateAssets.fullSignInHTML:privateAssets.signInHTML);
    if(typeof shell!=='string')return json({error:'Private workspace unavailable'},503);
    return resource(req.method==='HEAD'?null:shell,'text/html; charset=utf-8');
   }
