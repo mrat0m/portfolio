@@ -78,6 +78,24 @@ try{
   assert.equal(match.status,200);
   assert.deepEqual(match.headers.getSetCookie(),[]);
   assert.equal((await request(origin+'/private/records')).status,401);
+  if(process.env.PORTFOLIO_DIRECT_PROMPT_TEST==='true'){
+   // Log out, return Home, and complete an actual virtual passkey assertion from the correct tap sequence.
+   await page.locator('#portfolio-logout').click();
+   await page.getByRole('button',{name:'Sign in with passkey'}).waitFor();
+   await page.goto(origin+'/');
+   const heading=page.getByRole('heading',{name:'Clinston Antony'});
+   await heading.waitFor();
+   const seen=[];
+   const track=response=>{if(response.url().startsWith(origin+'/private/auth/login/'))seen.push(new URL(response.url()).pathname);};
+   page.on('response',track);
+   const completed=page.waitForResponse(r=>r.url()===origin+'/private/auth/login/finish'&&r.status()===200);
+   for(const i of [1,2,3,4])await heading.locator('button[data-tap-letter="'+i+'"]').click();
+   await completed;
+   await page.getByRole('heading',{name:'Job search dashboard'}).waitFor();
+   assert.deepEqual(seen,['/private/auth/login/start','/private/auth/login/finish']);
+   page.off('response',track);
+   await page.getByText('Tap shortcut',{exact:true}).click();
+  }
   await page.getByRole('button',{name:'Disable shortcut'}).click();
   await page.getByText('Shortcut disabled.',{exact:true}).waitFor();
   assert.equal((await shortcut('check',[1,2,3,4])).status,403);
